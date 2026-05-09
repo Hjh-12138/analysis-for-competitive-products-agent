@@ -7,7 +7,7 @@
 import os
 from pathlib import Path
 
-ROOT = Path(os.path.dirname(os.path.abspath(SPECPATH)))  # noqa: F821
+ROOT = Path(os.path.abspath(SPECPATH))  # SPECPATH 已是 spec 文件所在目录
 
 a = Analysis(
     [str(ROOT / 'src' / 'main.py')],
@@ -16,6 +16,8 @@ a = Analysis(
     datas=[
         # .env 配置文件（如果存在）
         (str(ROOT / '.env'), '.') if (ROOT / '.env').exists() else None,
+        # .env.example 模板（始终打包）
+        (str(ROOT / '.env.example'), '.') if (ROOT / '.env.example').exists() else None,
     ],
     hiddenimports=[
         'requests', 'urllib3', 'certifi', 'charset_normalizer', 'idna',
@@ -61,7 +63,7 @@ exe = EXE(
     upx_exclude=[],
     runtime_tmpdir=None,
     console=False,            # Windows: GUI 模式 (用 pythonw.exe 行为)
-    disable_windowed_traceback=False,
+    disable_windowed_traceback=True,
     argv_emulation=False,
     target_arch=None,
     codesign_identity=None,

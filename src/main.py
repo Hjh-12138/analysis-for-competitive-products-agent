@@ -17,7 +17,22 @@ import logging
 import sys
 import os
 
-# Windows 控制台默认 GBK，不兼容 emoji — 强制 UTF-8
+# PyInstaller frozen exe 全局异常弹窗（console=False 时错误不可见）
+if getattr(sys, 'frozen', False):
+    import traceback
+    import tkinter.messagebox as tk_msg
+
+    def _show_fatal_error(exc_type, exc_value, exc_tb):
+        details = "".join(traceback.format_exception(exc_type, exc_value, exc_tb))
+        try:
+            tk_msg.showerror("晨报 Agent 启动错误", details)
+        except Exception:
+            pass
+        sys.__excepthook__(exc_type, exc_value, exc_tb)  # 仍打印到 stderr（如果存在）
+
+    sys.excepthook = _show_fatal_error
+
+# Windows 控制台默认 GBK，强制 UTF-8 以兼容中文输出
 if sys.platform == "win32":
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -49,7 +64,7 @@ def add_competitor(conn, name: str, url: str, blog_url: str = None, pricing_url:
         (name, url, blog_url, pricing_url, now_iso()),
     )
     conn.commit()
-    print(f"✅ 已添加竞品: {name} ({url})")
+    print(f"[OK] 已添加竞品: {name} ({url})")
 
 
 def list_competitors(conn):
@@ -57,10 +72,10 @@ def list_competitors(conn):
         "SELECT id, name, url, is_active, created_at FROM competitors ORDER BY id"
     ).fetchall()
     if not rows:
-        print("📭 暂无竞品。使用 --add 添加第一个。")
+        print("暂无竞品。使用 --add 添加第一个。")
         return
     for r in rows:
-        status = "🟢" if r["is_active"] else "🔴"
+        status = "[+]" if r["is_active"] else "[-]"
         print(f"  {status} [{r['id']}] {r['name']} — {r['url']}")
 
 
@@ -84,7 +99,7 @@ def run_pipeline(config: Config, logger: logging.Logger, competitor_id: int = No
                 logger.info("── 处理: %s ──", comp["name"])
                 result = orchestrator.run_for_competitor(comp["id"])
                 logger.info("  → %s", result.get("status", "unknown"))
-            logger.info("全部处理完成 ✅")
+            logger.info("全部处理完成 [OK]")
     finally:
         orchestrator.cleanup()
         conn.close()
@@ -99,11 +114,11 @@ def run_agent(config: Config, logger: logging.Logger):
         logger.info("Agent 运行结果: %s", result)
 
         if result.get("status") == "success":
-            print(f"\n✅ Agent 完成 — {result.get('iterations', '?')} 轮迭代")
+            print(f"\n[OK] Agent 完成 — {result.get('iterations', '?')} 轮迭代")
             if result.get("reasoning"):
-                print(f"💭 {result['reasoning']}")
+                print(f"[分析] {result['reasoning']}")
         else:
-            print(f"\n⚠️  Agent 未正常完成: {result.get('status', 'unknown')}")
+            print(f"\n[WARN] Agent 未正常完成: {result.get('status', 'unknown')}")
     finally:
         agent.cleanup()
         conn.close()
@@ -122,6 +137,13 @@ def main():
     parser.add_argument("--list", action="store_true", help="列出所有竞品")
     parser.add_argument("--verbose", "-v", action="store_true", help="详细日志")
     parser.add_argument("--dry-run", action="store_true", help="检查配置，不运行")
+
+    # 双击 exe 无命令行参数时默认启动 GUI（console=False 模式必须显示窗口）
+    if getattr(sys, 'frozen', False) and not sys.stdout:
+        from src.desktop_ui import launch
+        launch()
+        return
+
     args = parser.parse_args()
 
     if args.desktop:
@@ -150,13 +172,13 @@ def main():
 
     if args.dry_run:
         ok = config.is_configured
-        mode = "Agent 🤖" if args.agent else "Pipeline ⚙️"
+        mode = "Agent" if args.agent else "Pipeline"
         print(f"模式:          {mode}")
-        print(f"API Key:       {'✅' if config.api_key else '❌ 未设置'}")
-        print(f"SMTP:          {'✅' if config.smtp_pass else '❌ 未设置'}")
-        print(f"Recipient:     {'✅' if config.recipient_email else '❌ 未设置'}")
+        print(f"API Key:       {'[OK]' if config.api_key else '[MISS] 未设置'}")
+        print(f"SMTP:          {'[OK]' if config.smtp_pass else '[MISS] 未设置'}")
+        print(f"Recipient:     {'[OK]' if config.recipient_email else '[MISS] 未设置'}")
         print(f"DB Path:       {config.db_path}")
-        print(f"总状态:        {'✅ 可以运行' if ok else '❌ 配置不完整'}")
+        print(f"总状态:        {'[OK] 可以运行' if ok else '[MISS] 配置不完整'}")
         return
 
     if not config.is_configured:

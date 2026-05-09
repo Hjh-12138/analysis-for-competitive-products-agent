@@ -18,11 +18,16 @@ import tkinter as tk
 from tkinter import ttk, messagebox, scrolledtext
 from pathlib import Path
 
-# 确保项目根在 sys.path
-ROOT = Path(os.environ.get("WUKONG_ROOT", os.path.expanduser("~/.gstack/projects/wukong")))
+# 确定项目根目录：frozen exe 时用 exe 所在目录，否则用环境变量
+if getattr(sys, 'frozen', False):
+    ROOT = Path(sys.executable).parent  # exe 所在文件夹（可写）
+    BUNDLE_DIR = Path(sys._MEIPASS)      # PyInstaller 临时解压目录（只读）
+else:
+    ROOT = Path(os.environ.get("WUKONG_ROOT", os.path.expanduser("~/.gstack/projects/wukong")))
+    BUNDLE_DIR = ROOT
 sys.path.insert(0, str(ROOT / "src"))
 
-from db import get_db, now_iso  # noqa: E402
+from src.db import get_db, now_iso
 
 # ── 样式常量 ────────────────────────────────────────────────
 
@@ -53,7 +58,7 @@ class App(tk.Tk):
         # 顶栏
         top = ttk.Frame(self)
         top.pack(fill=tk.X, **PAD)
-        ttk.Label(top, text="🐵 晨报 Agent", font=FONT_TITLE).pack(side=tk.LEFT)
+        ttk.Label(top, text="晨报 Agent", font=FONT_TITLE).pack(side=tk.LEFT)
         self.status_var = tk.StringVar(value="就绪")
         ttk.Label(top, textvariable=self.status_var, font=FONT_SMALL,
                   foreground="gray").pack(side=tk.RIGHT)
@@ -101,11 +106,11 @@ class App(tk.Tk):
         # 按钮行
         btn_row = ttk.Frame(frame)
         btn_row.pack(fill=tk.X, pady=(12, 0))
-        ttk.Button(btn_row, text="🔍 测试连接",
+        ttk.Button(btn_row, text="测试连接",
                    command=self._test_llm).pack(side=tk.LEFT, padx=(0, 8))
-        ttk.Button(btn_row, text="💾 保存到 .env",
+        ttk.Button(btn_row, text="保存到 .env",
                    command=self._save_llm).pack(side=tk.LEFT, padx=(0, 8))
-        ttk.Button(btn_row, text="📋 从 .env 加载",
+        ttk.Button(btn_row, text="从 .env 加载",
                    command=self._load_llm).pack(side=tk.LEFT)
 
     def _test_llm(self):
@@ -127,8 +132,8 @@ class App(tk.Tk):
                 )
                 if resp.status_code == 200:
                     self.after(0, lambda: messagebox.showinfo(
-                        "连接成功", f"✅ {model}\nAPI 响应正常"))
-                    self.after(0, lambda: self.status("LLM 连接正常 ✅"))
+                        "连接成功", f"[OK] {model}\nAPI 响应正常"))
+                    self.after(0, lambda: self.status("LLM 连接正常 [OK]"))
                 else:
                     self.after(0, lambda: messagebox.showerror(
                         "连接失败", f"HTTP {resp.status_code}\n{resp.text[:500]}"))
@@ -211,13 +216,13 @@ class App(tk.Tk):
 
         btn_row = ttk.Frame(form)
         btn_row.pack(fill=tk.X, pady=(12, 0))
-        ttk.Button(btn_row, text="➕ 添加", command=self._add_competitor).pack(
+        ttk.Button(btn_row, text="添加", command=self._add_competitor).pack(
             side=tk.LEFT, padx=(0, 6))
-        ttk.Button(btn_row, text="✏️ 更新", command=self._update_competitor).pack(
+        ttk.Button(btn_row, text="更新", command=self._update_competitor).pack(
             side=tk.LEFT, padx=(0, 6))
-        ttk.Button(btn_row, text="🗑 删除选中", command=self._delete_competitor).pack(
+        ttk.Button(btn_row, text="删除选中", command=self._delete_competitor).pack(
             side=tk.LEFT)
-        ttk.Button(btn_row, text="🧹 清空表单", command=self._clear_comp_form).pack(
+        ttk.Button(btn_row, text="清空表单", command=self._clear_comp_form).pack(
             side=tk.LEFT, padx=(6, 0))
 
         # 右侧列表
@@ -311,7 +316,7 @@ class App(tk.Tk):
                 "SELECT id, name, is_active FROM competitors ORDER BY id"
             ).fetchall()
             for r in rows:
-                status = "🟢 活跃" if r["is_active"] else "🔴 暂停"
+                status = "[活跃]" if r["is_active"] else "[暂停]"
                 self.comp_tree.insert("", tk.END, values=(r["id"], r["name"], status))
         finally:
             conn.close()
@@ -370,11 +375,11 @@ class App(tk.Tk):
 
         btn_row = ttk.Frame(frame)
         btn_row.pack(fill=tk.X, pady=(12, 0))
-        ttk.Button(btn_row, text="📧 发送测试邮件",
+        ttk.Button(btn_row, text="发送测试邮件",
                    command=self._test_email).pack(side=tk.LEFT, padx=(0, 8))
-        ttk.Button(btn_row, text="💾 保存到 .env",
+        ttk.Button(btn_row, text="保存到 .env",
                    command=self._save_email).pack(side=tk.LEFT, padx=(0, 8))
-        ttk.Button(btn_row, text="📋 从 .env 加载",
+        ttk.Button(btn_row, text="从 .env 加载",
                    command=self._load_email).pack(side=tk.LEFT)
 
     def _test_email(self):
@@ -394,7 +399,7 @@ class App(tk.Tk):
             import smtplib
             from email.mime.text import MIMEText
             try:
-                msg = MIMEText("这是一封来自晨报 Agent 的测试邮件。✅", "plain", "utf-8")
+                msg = MIMEText("这是一封来自晨报 Agent 的测试邮件。[OK]", "plain", "utf-8")
                 msg["Subject"] = "【晨报】SMTP 测试邮件"
                 msg["From"] = from_addr
                 msg["To"] = to_addr
@@ -403,8 +408,8 @@ class App(tk.Tk):
                     s.login(user, pw)
                     s.send_message(msg)
                 self.after(0, lambda: messagebox.showinfo(
-                    "发送成功", f"✅ 测试邮件已发送到 {to_addr}"))
-                self.after(0, lambda: self.status("邮件发送成功 ✅"))
+                    "发送成功", f"[OK] 测试邮件已发送到 {to_addr}"))
+                self.after(0, lambda: self.status("邮件发送成功 [OK]"))
             except Exception as e:
                 self.after(0, lambda: messagebox.showerror("发送失败", str(e)))
                 self.after(0, lambda: self.status("邮件发送失败"))
@@ -459,11 +464,11 @@ class App(tk.Tk):
         ctrl = ttk.Frame(tab)
         ctrl.pack(fill=tk.X, **PAD)
 
-        ttk.Button(ctrl, text="▶ 运行 Agent", command=self._run_agent).pack(
+        ttk.Button(ctrl, text="运行 Agent", command=self._run_agent).pack(
             side=tk.LEFT, padx=(0, 8))
-        ttk.Button(ctrl, text="⏸ 运行 Pipeline", command=self._run_pipeline).pack(
+        ttk.Button(ctrl, text="运行 Pipeline", command=self._run_pipeline).pack(
             side=tk.LEFT, padx=(0, 8))
-        ttk.Button(ctrl, text="🗑 清空日志", command=self._clear_log).pack(side=tk.LEFT)
+        ttk.Button(ctrl, text="清空日志", command=self._clear_log).pack(side=tk.LEFT)
         self.run_status = tk.StringVar(value="等待运行...")
         ttk.Label(ctrl, textvariable=self.run_status, font=FONT_SMALL,
                   foreground="gray").pack(side=tk.RIGHT)
@@ -503,7 +508,7 @@ class App(tk.Tk):
                 for line in proc.stdout:
                     self.after(0, lambda l=line: self._log(l.rstrip()))
                 proc.wait()
-                status = "完成 ✅" if proc.returncode == 0 else f"失败 (exit {proc.returncode})"
+                status = "完成 [OK]" if proc.returncode == 0 else f"失败 (exit {proc.returncode})"
                 self.after(0, lambda: self.run_status.set(status))
                 self.after(0, lambda: self._log(f"========== {status} =========="))
             except Exception as e:

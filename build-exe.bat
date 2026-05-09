@@ -6,7 +6,7 @@ REM  前置: Python 3.11+, pip, playwright
 REM ============================================================
 
 echo.
-echo   🐵  晨报 Agent — 打包脚本
+echo   [INFO]  晨报 Agent — 打包脚本
 echo   ============================
 echo.
 
@@ -34,6 +34,7 @@ pyinstaller ^
   --windowed ^
   --name "晨报Agent" ^
   --paths . ^
+  --add-data ".env.example;." ^
   --collect-all requests ^
   --collect-all bs4 ^
   --collect-all lxml ^
