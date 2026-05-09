@@ -1,0 +1,10 @@
+beautifulsoup4==4.14.3
+jinja2
+lxml==6.1.0
+markupsafe
+playwright==1.59.0
+pyee
+pyinstaller==6.20.0
+pyinstaller-hooks-contrib==2026.5
+python-dotenv==1.2.2
+requests==2.33.1
