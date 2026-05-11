@@ -59,6 +59,24 @@ src/
 ### 快速开始
 
 ```bash
+# 方式一：pip 安装（推荐）
+pip install git+https://github.com/Hjh-12138/analysis-for-competitive-products-agent.git
+
+# 安装 Playwright 浏览器（首次运行需要）
+chengbao --install-browser
+
+# 配置环境变量
+# 创建 .env 文件（参考下方环境变量表），或使用桌面配置面板：
+chengbao --desktop
+
+# 添加竞品
+chengbao --add "小米SU7" "https://www.xiaomiev.com/su7"
+
+# 运行
+chengbao           # Pipeline 模式
+chengbao --agent   # Agent 模式
+
+# 方式二：源码安装
 # 1. 克隆
 git clone https://github.com/Hjh-12138/analysis-for-competitive-products-agent.git
 cd analysis-for-competitive-products-agent

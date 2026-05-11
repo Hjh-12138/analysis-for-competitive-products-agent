@@ -124,6 +124,46 @@ def run_agent(config: Config, logger: logging.Logger):
         conn.close()
 
 
+def install_browser():
+    """安装 Playwright Chromium 浏览器到应用数据目录。"""
+    import subprocess
+
+    browsers_path = os.path.join(
+        os.environ.get(
+            "PLAYWRIGHT_BROWSERS_PATH",
+            os.path.join(os.path.expanduser("~"), ".gstack", "projects", "wukong", "ms-playwright"),
+        )
+    )
+    if getattr(sys, "frozen", False):
+        from src.config import get_app_data_dir
+        browsers_path = os.path.join(get_app_data_dir(), "ms-playwright")
+
+    os.makedirs(browsers_path, exist_ok=True)
+    env = os.environ.copy()
+    env["PLAYWRIGHT_BROWSERS_PATH"] = browsers_path
+
+    print(f"正在安装 Playwright Chromium...")
+    print(f"安装路径: {browsers_path}")
+    print(f"(约 300MB，请耐心等待)\\n")
+
+    try:
+        result = subprocess.run(
+            [sys.executable, "-m", "playwright", "install", "chromium"],
+            env=env,
+            check=False,
+            capture_output=False,
+        )
+        if result.returncode == 0:
+            print(f"\\n[OK] Chromium 已安装到: {browsers_path}")
+        else:
+            print(f"\\n[FAIL] 安装失败 (exit {result.returncode})")
+            print("请手动运行: playwright install chromium")
+            sys.exit(1)
+    except Exception as e:
+        print(f"\\n[FAIL] 安装出错: {e}")
+        sys.exit(1)
+
+
 def main():
     parser = argparse.ArgumentParser(description="晨报 — 智能竞品分析助手")
     parser.add_argument("--agent", action="store_true",
@@ -137,6 +177,8 @@ def main():
     parser.add_argument("--list", action="store_true", help="列出所有竞品")
     parser.add_argument("--verbose", "-v", action="store_true", help="详细日志")
     parser.add_argument("--dry-run", action="store_true", help="检查配置，不运行")
+    parser.add_argument("--install-browser", action="store_true",
+                        help="安装 Playwright Chromium 浏览器（动态站点抓取依赖）")
 
     # 双击 exe 无命令行参数时默认启动 GUI（console=False 模式必须显示窗口）
     if getattr(sys, 'frozen', False) and not sys.stdout:
@@ -145,6 +187,10 @@ def main():
         return
 
     args = parser.parse_args()
+
+    if args.install_browser:
+        install_browser()
+        return
 
     if args.desktop:
         from src.desktop_ui import launch

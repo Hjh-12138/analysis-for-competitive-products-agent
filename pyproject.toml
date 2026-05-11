@@ -1,0 +1,53 @@
+[build-system]
+requires = ["setuptools>=75", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "chengbao-agent"
+version = "1.2.0"
+description = "智能竞品分析助手 — 自动监测竞品网站变化，LLM 生成结构化晨报"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+authors = [
+    { name = "Hjh-12138" },
+]
+keywords = ["competitive-analysis", "morning-report", "llm", "agent", "deepseek"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Internet :: WWW/HTTP :: Dynamic Content :: News/Diary",
+    "Topic :: Office/Business",
+]
+
+dependencies = [
+    "beautifulsoup4>=4.14",
+    "jinja2>=3",
+    "lxml>=6",
+    "playwright>=1.59",
+    "python-dotenv>=1.2",
+    "requests>=2.33",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pyinstaller>=6.20",
+    "pyinstaller-hooks-contrib>=2026.5",
+]
+
+[project.urls]
+Homepage = "https://github.com/Hjh-12138/analysis-for-competitive-products-agent"
+Repository = "https://github.com/Hjh-12138/analysis-for-competitive-products-agent.git"
+Issues = "https://github.com/Hjh-12138/analysis-for-competitive-products-agent/issues"
+
+[project.scripts]
+chengbao = "src.main:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["src", "src.*"]
