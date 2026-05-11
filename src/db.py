@@ -7,7 +7,12 @@ import sqlite3
 import os
 from datetime import datetime, timezone
 
-DB_PATH = os.environ.get("WUKONG_DB_PATH", os.path.expanduser("~/.gstack/projects/wukong/wukong.db"))
+from .config import get_app_data_dir
+
+DB_PATH = os.environ.get(
+    "WUKONG_DB_PATH",
+    os.path.join(get_app_data_dir(), "wukong.db"),
+)
 
 SCHEMA = """
 -- 竞品配置

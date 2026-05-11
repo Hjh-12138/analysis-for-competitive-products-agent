@@ -7,6 +7,8 @@ import hashlib
 import random
 import time
 import re
+import sys
+import os
 import logging
 from urllib.parse import urljoin, urlparse
 from dataclasses import dataclass, field
@@ -154,9 +156,24 @@ class Scraper:
     # ── 动态抓取（Playwright）─────────────────────────────────────
 
     def _get_browser(self):
-        """懒加载 Playwright 浏览器实例。"""
+        """懒加载 Playwright 浏览器实例。frozen exe 时自动设置浏览器路径。"""
         if self._browser is None:
             from playwright.sync_api import sync_playwright
+
+            # frozen exe: 设置浏览器搜索路径
+            if getattr(sys, "frozen", False):
+                from src.config import get_app_data_dir
+                browsers_path = os.path.join(get_app_data_dir(), "ms-playwright")
+                if not os.path.isdir(browsers_path):
+                    raise RuntimeError(
+                        f"Playwright Chromium 浏览器未安装。\n"
+                        f"请在 GUI 中点击「安装浏览器」按钮，\n"
+                        f"或手动将 Chromium 放到: {browsers_path}\n"
+                        f"预期路径: {browsers_path}/chromium-*/chrome-win/chrome.exe"
+                    )
+                # 设置环境变量让 Playwright 找到浏览器
+                os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", browsers_path)
+
             self._playwright = sync_playwright().start()
             viewport = random.choice(VIEWPORTS)
             self._browser = self._playwright.chromium.launch(

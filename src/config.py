@@ -4,13 +4,41 @@
 """
 
 import os
-from dataclasses import dataclass, field
+import sys
+from dataclasses import dataclass
 from typing import Optional
 
-# 尝试加载 .env
+
+def get_app_data_dir() -> str:
+    """返回应用数据目录（跨平台，可写）。
+
+    Frozen (PyInstaller exe):
+      Windows:  %APPDATA%/晨报Agent
+      Linux:    ~/.gstack/projects/wukong
+    非 frozen (开发):
+      优先 WUKONG_ROOT 环境变量，否则 ~/.gstack/projects/wukong
+    """
+    if getattr(sys, "frozen", False):
+        if sys.platform == "win32":
+            appdata = os.environ.get("APPDATA", os.path.expanduser("~"))
+            return os.path.join(appdata, "晨报Agent")
+        else:
+            return os.path.expanduser("~/.gstack/projects/wukong")
+    else:
+        return os.environ.get(
+            "WUKONG_ROOT",
+            os.path.expanduser("~/.gstack/projects/wukong"),
+        )
+
+
+# 尝试加载 .env（优先从 app data dir，其次当前目录）
+_ENV_PATH = os.path.join(get_app_data_dir(), ".env")
 try:
     from dotenv import load_dotenv
-    load_dotenv(os.path.expanduser("~/.gstack/projects/wukong/.env"))
+    if os.path.exists(_ENV_PATH):
+        load_dotenv(_ENV_PATH)
+    elif os.path.exists(".env"):
+        load_dotenv(".env")
 except ImportError:
     pass
 
@@ -37,7 +65,7 @@ class Config:
     # ── 数据库 ──
     db_path: str = os.environ.get(
         "WUKONG_DB_PATH",
-        os.path.expanduser("~/.gstack/projects/wukong/wukong.db"),
+        os.path.join(get_app_data_dir(), "wukong.db"),
     )
 
     # ── 爬虫 ──

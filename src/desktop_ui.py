@@ -18,23 +18,28 @@ import tkinter as tk
 from tkinter import ttk, messagebox, scrolledtext
 from pathlib import Path
 
-# 确定项目根目录：frozen exe 时用 exe 所在目录，否则用环境变量
+# ── 路径初始化 ────────────────────────────────────────────
+from src.config import get_app_data_dir
+
+DATA_DIR = Path(get_app_data_dir())        # 可写数据目录（配置/DB/日志）
+DATA_DIR.mkdir(parents=True, exist_ok=True)
+
 if getattr(sys, 'frozen', False):
-    ROOT = Path(sys.executable).parent  # exe 所在文件夹（可写）
-    BUNDLE_DIR = Path(sys._MEIPASS)      # PyInstaller 临时解压目录（只读）
+    BUNDLE_DIR = Path(sys._MEIPASS)        # PyInstaller 临时解压目录（只读）
 else:
-    ROOT = Path(os.environ.get("WUKONG_ROOT", os.path.expanduser("~/.gstack/projects/wukong")))
-    BUNDLE_DIR = ROOT
-sys.path.insert(0, str(ROOT / "src"))
+    BUNDLE_DIR = Path(os.environ.get(
+        "WUKONG_ROOT", os.path.expanduser("~/.gstack/projects/wukong")
+    ))
+sys.path.insert(0, str(BUNDLE_DIR / "src"))
 
 from src.db import get_db, now_iso
 
 # ── 样式常量 ────────────────────────────────────────────────
 
-FONT = ("Microsoft YaHei", 10)         # Windows 中文默认
-FONT_TITLE = ("Microsoft YaHei", 12, "bold")
-FONT_MONO = ("Consolas", 10)
-FONT_SMALL = ("Microsoft YaHei", 9)
+FONT = ("Microsoft YaHei", "SimHei", "Noto Sans CJK SC", "TkDefaultFont", 10)
+FONT_TITLE = ("Microsoft YaHei", "SimHei", "Noto Sans CJK SC", "TkDefaultFont", 12, "bold")
+FONT_MONO = ("Consolas", "Courier New", "TkFixedFont", 10)
+FONT_SMALL = ("Microsoft YaHei", "SimHei", "TkDefaultFont", 9)
 PAD = {"padx": 12, "pady": 6}
 PAD_L = {"padx": (12, 4), "pady": 6}
 PAD_R = {"padx": (4, 12), "pady": 6}
@@ -145,7 +150,7 @@ class App(tk.Tk):
         threading.Thread(target=_do, daemon=True).start()
 
     def _save_llm(self):
-        env_path = ROOT / ".env"
+        env_path = DATA_DIR / ".env"
         lines = []
         if env_path.exists():
             lines = env_path.read_text(encoding="utf-8").splitlines()
@@ -174,7 +179,7 @@ class App(tk.Tk):
         self.status(f"已保存到 {env_path}")
 
     def _load_llm(self):
-        env_path = ROOT / ".env"
+        env_path = DATA_DIR / ".env"
         if not env_path.exists():
             messagebox.showwarning("未找到", f"{env_path} 不存在")
             return
@@ -417,7 +422,7 @@ class App(tk.Tk):
         threading.Thread(target=_do, daemon=True).start()
 
     def _save_email(self):
-        env_path = ROOT / ".env"
+        env_path = DATA_DIR / ".env"
         lines = env_path.read_text(encoding="utf-8").splitlines() if env_path.exists() else []
         updated = {key: var.get() for key, var in self.email_vars.items()}
 
@@ -443,7 +448,7 @@ class App(tk.Tk):
         self.status(f"已保存到 {env_path}")
 
     def _load_email(self):
-        env_path = ROOT / ".env"
+        env_path = DATA_DIR / ".env"
         if not env_path.exists():
             return
         for line in env_path.read_text(encoding="utf-8").splitlines():
@@ -468,10 +473,56 @@ class App(tk.Tk):
             side=tk.LEFT, padx=(0, 8))
         ttk.Button(ctrl, text="运行 Pipeline", command=self._run_pipeline).pack(
             side=tk.LEFT, padx=(0, 8))
+        ttk.Button(ctrl, text="安装浏览器", command=self._install_browser).pack(
+            side=tk.LEFT, padx=(0, 8))
         ttk.Button(ctrl, text="清空日志", command=self._clear_log).pack(side=tk.LEFT)
         self.run_status = tk.StringVar(value="等待运行...")
         ttk.Label(ctrl, textvariable=self.run_status, font=FONT_SMALL,
                   foreground="gray").pack(side=tk.RIGHT)
+
+    def _install_browser(self):
+        """安装 Playwright Chromium 浏览器（首次运行或浏览器缺失时）。"""
+        self.run_status.set("正在安装 Chromium 浏览器...")
+        self._log("========== 安装 Playwright Chromium ==========")
+
+        def _do():
+            import subprocess
+            try:
+                # 设置浏览器安装路径
+                env = os.environ.copy()
+                browsers_path = DATA_DIR / "ms-playwright"
+                env["PLAYWRIGHT_BROWSERS_PATH"] = str(browsers_path)
+
+                # 使用 subprocess 调用 playwright install
+                cmd = [sys.executable, "-m", "playwright", "install", "chromium"]
+                self._log(f"执行: {' '.join(cmd)}")
+                self._log(f"浏览器安装路径: {browsers_path}")
+
+                proc = subprocess.Popen(
+                    cmd,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    text=True,
+                    bufsize=1,
+                    env=env,
+                )
+                for line in proc.stdout:
+                    self.after(0, lambda l=line: self._log(l.rstrip()))
+                proc.wait()
+
+                if proc.returncode == 0:
+                    self.after(0, lambda: self.run_status.set("浏览器安装完成 [OK]"))
+                    self.after(0, lambda: self._log("========== 浏览器安装完成 [OK] =========="))
+                    self.after(0, lambda: messagebox.showinfo(
+                        "安装完成", f"Chromium 已安装到:\n{browsers_path}"))
+                else:
+                    self.after(0, lambda: self.run_status.set("浏览器安装失败"))
+                    self.after(0, lambda: self._log(f"========== 安装失败 (exit {proc.returncode}) =========="))
+            except Exception as e:
+                self.after(0, lambda: self.run_status.set("安装异常"))
+                self.after(0, lambda: self._log(f"ERROR: {e}"))
+
+        threading.Thread(target=_do, daemon=True).start()
 
         # 日志区
         log_frame = ttk.LabelFrame(tab, text="运行日志", padding=8)
@@ -495,27 +546,70 @@ class App(tk.Tk):
         self._log(f"========== {mode.upper()} 开始 ==========")
 
         def _do():
-            import subprocess
             try:
-                cmd = [sys.executable, "-m", "src.main"]
-                if mode == "agent":
-                    cmd.append("--agent")
-                proc = subprocess.Popen(
-                    cmd, cwd=str(ROOT),
-                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                    text=True, bufsize=1,
-                )
-                for line in proc.stdout:
-                    self.after(0, lambda l=line: self._log(l.rstrip()))
-                proc.wait()
-                status = "完成 [OK]" if proc.returncode == 0 else f"失败 (exit {proc.returncode})"
-                self.after(0, lambda: self.run_status.set(status))
-                self.after(0, lambda: self._log(f"========== {status} =========="))
+                if getattr(sys, "frozen", False):
+                    self._run_mode_in_process(mode)
+                else:
+                    self._run_mode_subprocess(mode)
             except Exception as e:
                 self.after(0, lambda: self.run_status.set("运行异常"))
                 self.after(0, lambda: self._log(f"ERROR: {e}"))
 
         threading.Thread(target=_do, daemon=True).start()
+
+    def _run_mode_subprocess(self, mode: str):
+        """开发模式：通过子进程运行，捕获输出。"""
+        import subprocess
+        cmd = [sys.executable, "-m", "src.main"]
+        if mode == "agent":
+            cmd.append("--agent")
+        proc = subprocess.Popen(
+            cmd, cwd=str(BUNDLE_DIR),
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            text=True, bufsize=1,
+        )
+        for line in proc.stdout:
+            self.after(0, lambda l=line: self._log(l.rstrip()))
+        proc.wait()
+        status = "完成 [OK]" if proc.returncode == 0 else f"失败 (exit {proc.returncode})"
+        self.after(0, lambda: self.run_status.set(status))
+        self.after(0, lambda: self._log(f"========== {status} =========="))
+
+    def _run_mode_in_process(self, mode: str):
+        """frozen exe 模式：直接调用函数（无法 subprocess 自身）。"""
+        import io
+        from src.main import run_agent, run_pipeline
+        from src.config import Config
+        import logging
+
+        # 重定向 stdout 到 GUI 日志
+        old_stdout = sys.stdout
+        buffer = io.StringIO()
+        sys.stdout = buffer
+
+        try:
+            config = Config()
+            logger = logging.getLogger("desktop_ui")
+
+            if mode == "agent":
+                run_agent(config, logger)
+            else:
+                run_pipeline(config, logger)
+
+            # 输出缓冲内容到日志
+            output = buffer.getvalue()
+            if output:
+                for line in output.splitlines():
+                    self.after(0, lambda l=line: self._log(l))
+            self.after(0, lambda: self.run_status.set("完成 [OK]"))
+            self.after(0, lambda: self._log("========== 完成 [OK] =========="))
+        except Exception as e:
+            import traceback
+            self.after(0, lambda: self.run_status.set("运行失败"))
+            self.after(0, lambda: self._log(f"ERROR: {e}"))
+            self.after(0, lambda: self._log(traceback.format_exc()))
+        finally:
+            sys.stdout = old_stdout
 
     def _log(self, text: str):
         self.log_text.configure(state=tk.NORMAL)
